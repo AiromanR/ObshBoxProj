@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white border border-slate-300 rounded-xl p-8 shadow-sm">
+        <h1 class="text-2xl font-bold text-center">Вход в ObshBox</h1>
+        <p class="text-sm text-slate-600 text-center mt-2">Публикация объявлений и заявки на общежития доступны авторизованным жильцам.</p>
+
+        <div class="mt-6">
+            {{if .Data.VKEnabled}}
+                <a href="/auth/vk?return_to={{.Data.ReturnTo}}" class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition">
+                    Войти через VK ID
+                </a>
+                <p class="text-xs text-slate-400 text-center mt-2">Безопасный протокол OAuth 2.1 + PKCE. Пароль в ObshBox не создаётся.</p>
+            {{else}}
+                <div class="rounded border border-amber-300 bg-amber-50 text-amber-900 p-4 text-sm">
+                    Реальная авторизация VK ID не настроена (не задан <code>VK_CLIENT_ID</code>).
+                </div>
+            {{end}}
+        </div>
+
+        {{if .Data.DevEnabled}}
+            <div class="mt-8 pt-6 border-t border-dashed border-slate-300">
+                <h2 class="font-semibold text-sm text-slate-800">Локальный режим разработки</h2>
+                <p class="text-xs text-slate-500 mt-1 mb-4">{{.Data.DevUsersNote}}</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {{range .Data.DevUsers}}
+                        <form action="/auth/dev" method="post" class="border border-slate-300 rounded-lg p-3 hover:bg-slate-50">
+                            <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                            <input type="hidden" name="user_id" value="{{.ID}}">
+                            <input type="hidden" name="return_to" value="{{$.Data.ReturnTo}}">
+                            <p class="font-medium text-sm">{{.FullName}}</p>
+                            <p class="text-xs text-slate-500 mb-2">Роль: <strong>{{.Role}}</strong> · ID: {{.ID}}</p>
+                            <button type="submit" class="w-full text-xs bg-slate-800 hover:bg-slate-900 text-white py-1.5 rounded">Войти как {{.Role}}</button>
+                        </form>
+                    {{end}}
+                </div>
+            </div>
+        {{end}}
+    </div>
+</div>
+{{end}}

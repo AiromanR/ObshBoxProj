@@ -20,6 +20,11 @@ import (
 
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+
+	"obshboxproj/internal/handler"
+	"obshboxproj/internal/handler/middleware"
+	"obshboxproj/internal/service"
+	"obshboxproj/pkg/vkid"
 )
 
 func main() {
@@ -54,7 +59,10 @@ func run(migrateOnly bool) error {
 		return nil
 	}
 
-	router := newRouter(cfg)
+	router, err := newRouter(db, cfg)
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -91,14 +99,57 @@ func applyMigrations(ctx context.Context, db *repository.DB, dir string) error {
 	return goose.UpContext(ctx, sqlDB, dir)
 }
 
-func newRouter(cfg *config.Config) http.Handler {
+func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
+	renderer, err := handler.NewRenderer(cfg.TemplatesDir)
+	if err != nil {
+		return nil, err
+	}
+
+	userRepo := repository.NewUserRepository(db)
+	//dormRepo := repository.NewDormitoryRepository(db)
+	listRepo := repository.NewListingRepository(db)
+	notifRepo := repository.NewNotificationRepository(db)
+
+	var vkClient service.VKProvider
+	if cfg.VKClientID != "" {
+		vkClient = vkid.New(cfg.VKClientID, cfg.VKClientSecret, cfg.VKRedirectURI)
+	} else if !cfg.DevAuthEnabled {
+		log.Println("ВНИМАНИЕ: VK_CLIENT_ID не задан и DEV_AUTH_ENABLED=false — вход пользователей недоступен")
+	}
+	authSvc := service.NewAuthService(userRepo, vkClient, cfg.JWTSecret, cfg.SessionTTL, cfg.DevAuthEnabled)
+	notifSvc := service.NewNotificationService(notifRepo)
+	profileSvc := service.NewProfileService(userRepo, listRepo)
+
+	authH := handler.NewAuthHandler(cfg, authSvc, notifSvc, profileSvc, renderer)
+
 	r := chi.NewRouter()
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Recoverer)
+	r.Use(middleware.Auth(authSvc))
+	r.Use(middleware.CSRF)
 
+	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir(cfg.StaticDir))))
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ObshBox работает"))
 	})
 
-	return r
+	r.Get("/login", authH.ShowLogin)
+	r.Get("/auth/vk", authH.StartVK)
+	r.Get("/auth/vk/callback", authH.Callback)
+	r.Post("/auth/dev", authH.DevLogin)
+	r.Post("/logout", authH.Logout)
+
+	r.Get("/private-check", requireAuth(func(w http.ResponseWriter, r *http.Request) {
+		u := middleware.SessionUser(r.Context())
+		w.Write([]byte("Вы вошли как " + u.FullName + " (" + string(u.Role) + ")"))
+	}))
+
+	return r, nil
+}
+
+func requireAuth(h http.HandlerFunc) http.HandlerFunc {
+	next := middleware.RequireAuth(h)
+	return func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+	}
 }
