@@ -1,0 +1,38 @@
+{{define "dorm_combobox"}}
+{{$ctx := .}}
+<div class="relative" data-dorm-combobox>
+    <label for="dorm-search-{{$ctx.FieldName}}" class="block text-sm font-medium text-slate-700 mb-1">{{$ctx.Label}}</label>
+    <input type="hidden" name="{{$ctx.FieldName}}" id="dormitory_id-{{$ctx.FieldName}}" value="{{$ctx.SelectedID}}" data-dorm-hidden>
+    <input type="search" name="q" id="dorm-search-{{$ctx.FieldName}}" autocomplete="off"
+           value="{{$ctx.SelectedLabel}}"
+           placeholder="{{$ctx.Placeholder}}"
+           hx-get="/dormitories/options" hx-target="#dorm-options-{{$ctx.FieldName}}"
+           hx-trigger="input changed delay:200ms"
+           data-dorm-search
+           class="w-full h-10 rounded border border-slate-400 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+    <p class="mt-1 text-xs {{if $ctx.SelectedLabel}}text-emerald-700{{else}}text-slate-400{{end}}" data-dorm-selected>
+        {{if $ctx.SelectedLabel}}Выбрано: {{$ctx.SelectedLabel}}{{else}}{{$ctx.Hint}}{{end}}
+    </p>
+    <ul id="dorm-options-{{$ctx.FieldName}}"
+        hx-on::after-swap="this.classList.remove('hidden')"
+        class="hidden absolute z-20 left-0 right-0 mt-1 max-h-64 overflow-y-auto bg-white border border-slate-300 rounded-lg shadow-lg divide-y divide-slate-100">
+        {{range $ctx.InitialItems}}
+            <li>
+                <button type="button" data-dorm-option data-id="{{.ID}}" data-label="{{.Address}} · {{.Name}}"
+                        class="w-full text-left px-3 py-2 hover:bg-brand-50 focus:bg-brand-50 transition">
+                    <span class="block text-sm font-medium text-slate-900">{{.Address}}</span>
+                    <span class="block text-xs text-slate-500">{{.Name}} · {{.University}}</span>
+                </button>
+            </li>
+        {{end}}
+    </ul>
+    <noscript>
+        <select name="{{$ctx.FieldName}}_fallback" class="mt-2 w-full rounded border border-slate-400 px-3 py-2 text-sm bg-white">
+            <option value="">{{$ctx.Hint}}</option>
+            {{range $ctx.InitialItems}}
+                <option value="{{.ID}}" {{if eq (printf "%d" .ID) $ctx.SelectedID}}selected{{end}}>{{.Address}} · {{.Name}}</option>
+            {{end}}
+        </select>
+    </noscript>
+</div>
+{{end}}

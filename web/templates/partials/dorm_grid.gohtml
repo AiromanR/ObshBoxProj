@@ -1,0 +1,59 @@
+{{define "dorm_grid"}}
+{{$ctx := .}}
+{{if and (eq (len $ctx.Dormitories) 0) (ne $ctx.Query "")}}
+    <div class="bg-white border border-dashed border-slate-400 rounded-lg p-10 text-center">
+        <p class="text-lg font-medium text-slate-700">По запросу «{{.Query}}» общежития не найдены</p>
+        <p class="text-sm text-slate-500 mt-1">Попробуйте ввести другой адрес, название или сокращение вуза.</p>
+        <a href="/dormitories" class="inline-block mt-4 text-brand-600 hover:underline text-sm">Сбросить поиск</a>
+    </div>
+{{else}}
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+    <article class="relative bg-brand-50 border border-brand-300 rounded-lg overflow-hidden flex flex-col hover:shadow-md hover:border-brand-500 transition">
+        <a href="/dormitories/all" class="absolute inset-0 z-0" aria-label="Открыть ленту всех общежитий"></a>
+        <div class="h-36 bg-brand-100 border-b border-brand-200 flex items-center justify-center">
+            <span class="text-4xl font-bold text-brand-500">Все</span>
+        </div>
+        <div class="p-4 flex-1 flex flex-col">
+            <h2 class="font-bold text-lg">Все общежития</h2>
+            <p class="text-sm text-slate-600 mt-1">Общая лента активных объявлений со всех корпусов без фильтрации по общежитию.</p>
+            <div class="mt-4 pt-1 min-h-11 flex items-center mt-auto">
+                <span class="text-sm font-medium text-brand-700">Открыть общую ленту</span>
+            </div>
+        </div>
+    </article>
+
+    {{range $ctx.Dormitories}}
+        <article class="relative bg-white border border-slate-300 rounded-lg overflow-hidden flex flex-col hover:shadow-md hover:border-brand-400 transition">
+            <a href="/dormitories/{{.ID}}" class="absolute inset-0 z-0" aria-label="Открыть ленту: {{.Address}}"></a>
+            <div class="relative h-36 bg-slate-100 border-b border-slate-200 flex items-center justify-center overflow-hidden">
+                <div class="absolute inset-0 hidden items-center justify-center text-slate-400 text-sm" data-dorm-img-fallback>[ Фото корпуса ]</div>
+                {{if .PhotoURL}}
+                    <img src="{{.PhotoURL}}" alt="{{.Address}}" loading="lazy" referrerpolicy="no-referrer"
+                         onerror="this.style.display='none'; this.previousElementSibling.style.display='flex';"
+                         class="relative w-full h-full object-cover">
+                {{else}}
+                    <span class="text-slate-400 text-sm">[ Фото корпуса ]</span>
+                {{end}}
+            </div>
+            <div class="p-4 flex-1 flex flex-col">
+                <h2 class="font-bold text-lg">{{.Address}}</h2>
+                <p class="text-sm font-medium text-slate-700 mt-1">{{.Name}}</p>
+                <p class="text-sm text-slate-500 mt-0.5">{{.University}}</p>
+                <div class="mt-4 pt-1 min-h-11 flex items-end justify-between gap-3 mt-auto">
+                    <span class="text-sm text-brand-600 font-medium">Смотреть ленту</span>
+                    {{if $ctx.User}}
+                        <form action="/profile/dormitory" method="post" class="relative z-10">
+                            <input type="hidden" name="_csrf" value="{{$ctx.CSRFToken}}">
+                            <input type="hidden" name="dormitory_id" value="{{.ID}}">
+                            <button type="submit" class="border border-slate-300 hover:bg-brand-50 text-sm px-4 py-2.5 rounded {{if ptrEq $ctx.User.DefaultDormitoryID (ptr .ID)}}bg-brand-50 border-brand-400 text-brand-700{{end}}">
+                                {{if ptrEq $ctx.User.DefaultDormitoryID (ptr .ID)}}Ваше общежитие{{else}}Закрепить{{end}}
+                            </button>
+                        </form>
+                    {{end}}
+                </div>
+            </div>
+        </article>
+    {{end}}
+</div>
+{{end}}
+{{end}}

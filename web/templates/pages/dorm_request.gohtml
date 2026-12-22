@@ -1,0 +1,40 @@
+{{define "content"}}
+<div class="max-w-xl mx-auto">
+    <h1 class="text-2xl font-bold mb-2">Заявка на добавление общежития</h1>
+    <p class="text-sm text-slate-600 mb-5">Если вашего корпуса нет в каталоге, заполните форму и при желании прикрепите фотографию здания. Администратор проверит данные, одобрит или отклонит заявку — результат придёт в уведомления.</p>
+
+    <form action="/dormitories/request" method="post" enctype="multipart/form-data" class="bg-white border border-slate-300 rounded-lg p-6 space-y-4">
+        <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+        <div>
+            <label for="name" class="block text-sm font-medium text-slate-700 mb-1">Название общежития *</label>
+            <input id="name" name="name" required minlength="3" maxlength="150" value="{{.Data.Form.Name}}" placeholder="Например: Общежитие №5" class="w-full rounded border border-slate-400 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label for="university" class="block text-sm font-medium text-slate-700 mb-1">Образовательная организация *</label>
+            <input id="university" name="university" required maxlength="200" value="{{.Data.Form.University}}" placeholder="Например: ГАПОУ СО «ЕКТС»" class="w-full rounded border border-slate-400 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label for="address" class="block text-sm font-medium text-slate-700 mb-1">Адрес *</label>
+            <input id="address" name="address" required minlength="5" maxlength="255" value="{{.Data.Form.Address}}" placeholder="г. Екатеринбург, ул. Первомайская, 73" class="w-full rounded border border-slate-400 px-3 py-2 text-sm">
+        </div>
+        <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <label for="photo" class="block text-sm font-medium text-slate-700">Фотография корпуса (необязательно, JPEG или PNG до 10 МБ)</label>
+                <span id="photo-counter" class="text-xs text-slate-500"></span>
+            </div>
+            <label for="photo" data-dropzone="photo" class="block border-2 border-dashed border-slate-400 rounded-lg p-5 text-center cursor-pointer hover:bg-slate-50 transition">
+                <span class="text-sm text-slate-600">+ Перетащите фото в это поле или нажмите для выбора</span>
+                <input id="photo" type="file" name="photo" accept="image/jpeg,image/png" class="sr-only"
+                       data-preview-target="photo-preview" data-error-target="photo-error" data-counter-target="photo-counter"
+                       data-max-files="1" data-max-mb="10">
+            </label>
+            <p id="photo-error" class="hidden mt-2 rounded border border-red-300 bg-red-50 text-red-700 px-3 py-2 text-sm" role="alert"></p>
+            <div id="photo-preview" class="mt-3 grid grid-cols-3 sm:grid-cols-5 gap-3"></div>
+        </div>
+        <div class="flex justify-end gap-3 pt-2">
+            <a href="/profile" class="px-4 py-2 text-sm border border-slate-300 rounded hover:bg-slate-50">Отмена</a>
+            <button type="submit" class="px-5 py-2 text-sm bg-brand-600 hover:bg-brand-700 text-white font-medium rounded">Отправить заявку</button>
+        </div>
+    </form>
+</div>
+{{end}}

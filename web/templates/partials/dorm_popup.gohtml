@@ -1,0 +1,23 @@
+{{define "dorm_popup"}}
+<div id="dorm-popup" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-6 border border-slate-200">
+        <h2 class="text-xl font-bold text-slate-900">Выберите ваше общежитие</h2>
+        <form action="/dormitories/popup" method="post" class="mt-5 space-y-4">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <label class="block text-sm font-medium text-slate-700">
+                Общежитие по умолчанию
+                <select name="dormitory_id" class="mt-1 w-full rounded border border-slate-400 px-3 py-2 bg-white">
+                    <option value="">— Пока не выбирать —</option>
+                    {{range .Data.Dormitories}}
+                        <option value="{{.ID}}">{{.Address}} · {{.Name}}</option>
+                    {{end}}
+                </select>
+            </label>
+            <div class="flex gap-3 justify-end">
+                <button type="submit" name="dormitory_id" value="skip" class="px-4 py-2 rounded border border-slate-300 text-slate-600 hover:bg-slate-50 text-sm">Отказаться</button>
+                <button type="submit" class="px-4 py-2 rounded bg-brand-600 text-white hover:bg-brand-700 text-sm font-medium">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{{end}}

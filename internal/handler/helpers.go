@@ -3,14 +3,17 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"obshboxproj/internal/domain"
 	"obshboxproj/internal/handler/middleware"
+	"obshboxproj/internal/service"
+
+	"github.com/go-chi/chi/v5"
 )
 
 func parseID(raw string) (int64, error) {
@@ -138,4 +141,53 @@ func extractCallbackParams(r *http.Request) (code, state, deviceID string) {
 		}
 	}
 	return code, state, deviceID
+}
+
+func readMultipartPhotos(r *http.Request, maxBytes int64) ([]service.UploadedPhoto, []io.Closer, error) {
+	var photos []service.UploadedPhoto
+	var closers []io.Closer
+	if r.MultipartForm == nil {
+		return nil, nil, nil
+	}
+	headers := r.MultipartForm.File["photos"]
+	for _, fh := range headers {
+		if fh.Size == 0 {
+			continue
+		}
+		f, err := fh.Open()
+		if err != nil {
+			closeAll(closers)
+			return nil, nil, err
+		}
+		closers = append(closers, f)
+		photos = append(photos, service.UploadedPhoto{
+			Reader: io.LimitReader(f, maxBytes+1),
+			Size:   fh.Size,
+		})
+	}
+	return photos, closers, nil
+}
+
+func readSinglePhoto(r *http.Request, field string, maxBytes int64) (*service.UploadedPhoto, func(), error) {
+	if r.MultipartForm == nil {
+		return nil, func() {}, nil
+	}
+	hdrs := r.MultipartForm.File[field]
+	if len(hdrs) == 0 || hdrs[0].Size == 0 {
+		return nil, func() {}, nil
+	}
+	f, err := hdrs[0].Open()
+	if err != nil {
+		return nil, func() {}, err
+	}
+	return &service.UploadedPhoto{
+		Reader: io.LimitReader(f, maxBytes+1),
+		Size:   hdrs[0].Size,
+	}, func() { _ = f.Close() }, nil
+}
+
+func closeAll(closers []io.Closer) {
+	for _, c := range closers {
+		_ = c.Close()
+	}
 }

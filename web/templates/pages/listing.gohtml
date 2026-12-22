@@ -1,0 +1,134 @@
+{{define "content"}}
+<div class="mb-4 text-sm text-slate-600">
+    <a href="/dormitories" class="text-brand-600 hover:underline">Все общежития</a>
+    <span> / </span>
+    <a href="/dormitories/{{.Data.Listing.DormitoryID}}" class="text-brand-600 hover:underline">{{.Data.Listing.DormName}}</a>
+    <span> / </span>
+    <span class="text-slate-800">{{.Data.Listing.CategoryName}}</span>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-[3fr_2fr] gap-6 items-start">
+    <div>
+        <div class="relative bg-slate-100 border border-slate-300 rounded aspect-[4/3] flex items-center justify-center overflow-hidden group">
+            {{if gt (len .Data.Listing.Photos) 0}}
+                <img id="gallery-main" src="{{(index .Data.Listing.Photos 0).FilePath}}" alt="{{.Data.Listing.Title}}"
+                     title="Нажмите, чтобы открыть на весь экран"
+                     class="w-full h-full object-contain cursor-zoom-in">
+                <button type="button" id="gallery-zoom" title="Открыть на весь экран"
+                        class="absolute top-3 right-3 bg-white/85 hover:bg-white border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-700 shadow">
+                    На весь экран ⤢
+                </button>
+                {{if gt (len .Data.Listing.Photos) 1}}
+                    <button type="button" id="gallery-prev" aria-label="Предыдущее фото"
+                            class="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 hover:bg-white border border-slate-300 text-xl text-slate-800 shadow">‹</button>
+                    <button type="button" id="gallery-next" aria-label="Следующее фото"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/85 hover:bg-white border border-slate-300 text-xl text-slate-800 shadow">›</button>
+                {{end}}
+            {{else}}
+                <span class="text-slate-400">[ Нет фотографий ]</span>
+            {{end}}
+        </div>
+        {{if gt (len .Data.Listing.Photos) 1}}
+            <div class="mt-3 grid grid-cols-4 sm:grid-cols-5 gap-3">
+                {{range $idx, $p := .Data.Listing.Photos}}
+                    <button type="button" data-gallery-thumb="{{$p.FilePath}}" class="aspect-[4/3] bg-slate-100 border rounded overflow-hidden {{if eq $idx 0}}border-brand-600 ring-2 ring-brand-200{{else}}border-slate-300{{end}}">
+                        <img src="{{$p.FilePath}}" alt="Фото {{add $idx 1}}" class="w-full h-full object-cover">
+                    </button>
+                {{end}}
+            </div>
+        {{end}}
+
+        <section class="mt-6 bg-white border border-slate-200 rounded p-5">
+            <h2 class="font-bold text-lg mb-2">Описание:</h2>
+            <p class="text-slate-700 whitespace-pre-wrap leading-relaxed">{{.Data.Listing.Description}}</p>
+        </section>
+    </div>
+
+    <div class="space-y-5">
+        <section class="bg-white border border-slate-300 rounded p-5 space-y-3">
+            <div class="flex flex-wrap gap-2">
+                <span class="text-xs font-medium px-2.5 py-1 rounded border {{dealBadge .Data.Listing.DealType}}">{{.Data.Listing.DealType.Label}}</span>
+                <span class="text-xs font-medium px-2.5 py-1 rounded border {{statusBadge .Data.Listing.Status}}">{{.Data.Listing.Status.Label}}</span>
+            </div>
+            <h1 class="text-2xl font-bold text-slate-900">{{.Data.Listing.Title}}</h1>
+            <p class="text-3xl font-bold text-brand-600">{{formatPrice .Data.Listing.Price .Data.Listing.DealType}}</p>
+            <div class="text-sm text-slate-600 pt-2 border-t border-slate-100">
+                <p class="font-medium text-slate-800">{{.Data.Listing.DormName}}</p>
+                <p>{{.Data.Listing.DormAddress}}</p>
+                <p class="mt-3 text-xs text-slate-500">Опубликовано: {{formatDate .Data.Listing.CreatedAt}}</p>
+                {{if .Data.Listing.UpdatedAt.After .Data.Listing.CreatedAt}}
+                    <p class="text-xs text-slate-400">Обновлено: {{formatDateTime .Data.Listing.UpdatedAt}}</p>
+                {{end}}
+            </div>
+        </section>
+
+        <section class="bg-white border border-slate-300 rounded p-5">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded bg-slate-200 border border-slate-400 flex items-center justify-center font-bold text-slate-600">
+                    {{initials .Data.Listing.AuthorName}}
+                </div>
+                <div>
+                    <p class="font-semibold text-slate-900">{{.Data.Listing.AuthorName}}</p>
+                    <p class="text-xs text-slate-500">Жилец · через VK ID</p>
+                </div>
+            </div>
+            {{if .Data.VKProfileURL}}
+                <a href="{{.Data.VKProfileURL}}" target="_blank" rel="noopener noreferrer"
+                   class="mt-4 block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded transition">
+                    Написать в ВК
+                </a>
+            {{else if not .User}}
+                <a href="/login?return_to=/listings/{{.Data.Listing.ID}}" class="mt-4 block text-center text-sm text-brand-600 hover:underline">Войдите, чтобы увидеть контакты автора</a>
+            {{end}}
+        </section>
+
+        {{if .Data.CanModerate}}
+            <section class="border-2 border-dashed border-amber-300 bg-amber-50 rounded p-5 space-y-4">
+                {{if .Data.CanEdit}}
+                    <a href="/listings/{{.Data.Listing.ID}}/edit" class="block text-center px-4 py-2 rounded border border-slate-400 bg-white hover:bg-slate-50 text-sm font-medium">Редактировать объявление</a>
+                {{end}}
+
+                <form action="/listings/{{.Data.Listing.ID}}/status" method="post" class="space-y-2">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <label class="block text-xs text-slate-600">Сменить статус:
+                        <select name="status" class="mt-1 w-full rounded border border-slate-400 px-2 py-1.5 bg-white text-sm">
+                            {{if .Data.CanEdit}}
+                                <option value="active" {{if eq .Data.Listing.Status "active"}}selected{{end}}>Активно</option>
+                                <option value="reserved" {{if eq .Data.Listing.Status "reserved"}}selected{{end}}>Забронировано</option>
+                                <option value="completed" {{if eq .Data.Listing.Status "completed"}}selected{{end}}>Завершено</option>
+                            {{end}}
+                            {{if or (ne .User.Role "user") (eq .Data.Listing.Status "removed")}}
+                                <option value="removed" {{if eq .Data.Listing.Status "removed"}}selected{{end}}>Снято с публикации (модерация)</option>
+                            {{end}}
+                        </select>
+                    </label>
+                    <button type="submit" class="w-full px-4 py-2 rounded border border-slate-500 bg-white hover:bg-slate-100 text-sm font-medium">Сохранить статус</button>
+                </form>
+
+                <form action="/listings/{{.Data.Listing.ID}}/delete" method="post" onsubmit="return confirm('Удалить объявление без возможности восстановления?')">
+                    <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                    <button type="submit" class="w-full px-4 py-2 rounded border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-medium">
+                        {{if .Data.IsStaffOther}}Удалить как модератор{{else}}Удалить объявление{{end}}
+                    </button>
+                </form>
+            </section>
+        {{end}}
+    </div>
+</div>
+
+{{if gt (len .Data.Listing.Photos) 0}}
+<div id="lightbox" class="hidden fixed inset-0 z-[70] bg-slate-900/85 items-center justify-center p-4 cursor-zoom-out"
+     role="dialog" aria-modal="true" aria-label="Просмотр фотографии">
+    <button type="button" id="lightbox-close" aria-label="Закрыть"
+            class="absolute top-4 right-4 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white text-3xl leading-none border border-white/30">×</button>
+    {{if gt (len .Data.Listing.Photos) 1}}
+        <button type="button" id="lightbox-prev" aria-label="Предыдущее фото"
+                class="absolute left-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white text-3xl leading-none border border-white/30">‹</button>
+        <button type="button" id="lightbox-next" aria-label="Следующее фото"
+                class="absolute right-4 top-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-white/15 hover:bg-white/30 text-white text-3xl leading-none border border-white/30">›</button>
+    {{end}}
+    <img id="lightbox-img" src="{{(index .Data.Listing.Photos 0).FilePath}}" alt="{{.Data.Listing.Title}}"
+         class="max-w-[92vw] max-h-[90vh] object-contain rounded shadow-2xl cursor-default">
+</div>
+{{end}}
+{{end}}

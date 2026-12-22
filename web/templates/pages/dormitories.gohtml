@@ -1,0 +1,21 @@
+{{define "content"}}
+<div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div>
+        <h1 class="text-2xl font-bold">Общежития</h1>
+    </div>
+    {{if .User}}
+        <a href="/dormitories/request" class="bg-brand-100 hover:bg-brand-200 border border-brand-500 text-brand-700 font-medium px-4 py-2 rounded text-sm transition">+ Заявка на новое общежитие</a>
+    {{end}}
+</div>
+
+<form action="/dormitories" method="get" hx-get="/dormitories" hx-target="#dorm-grid" hx-push-url="true"
+      hx-trigger="submit, input changed delay:200ms" class="mb-6 flex gap-2 max-w-2xl">
+    <input type="search" name="q" value="{{.Data.Query}}" placeholder="Поиск общежития по адресу, названию или вузу..."
+           class="w-full h-11 rounded border border-slate-400 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+    <button type="submit" class="h-11 px-5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-400 text-sm font-medium shrink-0">Найти</button>
+</form>
+
+<div id="dorm-grid" aria-live="polite">
+    {{template "dorm_grid" .Data}}
+</div>
+{{end}}

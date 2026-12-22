@@ -78,6 +78,13 @@ func (r *Renderer) Page(w http.ResponseWriter, req *http.Request, pageName strin
 	if base.SearchAction == "" {
 		base.SearchAction = "/dormitories/all"
 	}
+	if fv, ok := data.(feedView); ok {
+		base.IsFeed = true
+		base.SearchQuery = fv.Filter.Query
+		if fv.CurrentDorm != nil {
+			base.SearchAction = "/dormitories/" + strconv.FormatInt(fv.CurrentDorm.ID, 10)
+		}
+	}
 	view := struct {
 		BasePage
 		Data any

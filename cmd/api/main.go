@@ -11,6 +11,10 @@ import (
 	"syscall"
 	"time"
 
+	"path"
+	"path/filepath"
+	"strings"
+
 	"obshboxproj/internal/config"
 
 	"github.com/go-chi/chi/v5"
@@ -25,6 +29,9 @@ import (
 	"obshboxproj/internal/handler/middleware"
 	"obshboxproj/internal/service"
 	"obshboxproj/pkg/vkid"
+
+	"obshboxproj/internal/storage"
+
 )
 
 func main() {
@@ -100,13 +107,17 @@ func applyMigrations(ctx context.Context, db *repository.DB, dir string) error {
 }
 
 func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
+	files, err := storage.NewLocalStorage(cfg.UploadDir, cfg.MaxUploadBytes)
+	if err != nil {
+		return nil, err
+	}
 	renderer, err := handler.NewRenderer(cfg.TemplatesDir)
 	if err != nil {
 		return nil, err
 	}
 
 	userRepo := repository.NewUserRepository(db)
-	//dormRepo := repository.NewDormitoryRepository(db)
+	dormRepo := repository.NewDormitoryRepository(db)
 	listRepo := repository.NewListingRepository(db)
 	notifRepo := repository.NewNotificationRepository(db)
 
@@ -117,10 +128,13 @@ func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
 		log.Println("ВНИМАНИЕ: VK_CLIENT_ID не задан и DEV_AUTH_ENABLED=false — вход пользователей недоступен")
 	}
 	authSvc := service.NewAuthService(userRepo, vkClient, cfg.JWTSecret, cfg.SessionTTL, cfg.DevAuthEnabled)
+	dormSvc := service.NewDormitoryService(db, dormRepo, userRepo, notifRepo, files)
+	listingSvc := service.NewListingService(db, listRepo, dormRepo, notifRepo, files, cfg.MaxPhotos)
 	notifSvc := service.NewNotificationService(notifRepo)
-	profileSvc := service.NewProfileService(userRepo, listRepo)
 
-	authH := handler.NewAuthHandler(cfg, authSvc, notifSvc, profileSvc, renderer)
+	authH := handler.NewAuthHandler(cfg, authSvc, notifSvc, nil, renderer)
+	dormH := handler.NewDormitoryHandler(cfg, dormSvc, listingSvc, notifSvc, renderer, cfg.MaxUploadBytes)
+	listingH := handler.NewListingHandler(cfg, listingSvc, dormSvc, notifSvc, renderer)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RealIP)
@@ -129,9 +143,7 @@ func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
 	r.Use(middleware.CSRF)
 
 	r.Handle("/static/*", http.StripPrefix("/static/", http.FileServer(http.Dir(cfg.StaticDir))))
-	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("ObshBox работает"))
-	})
+	r.Get("/uploads/*", serveUpload(cfg.UploadDir))
 
 	r.Get("/login", authH.ShowLogin)
 	r.Get("/auth/vk", authH.StartVK)
@@ -139,10 +151,22 @@ func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
 	r.Post("/auth/dev", authH.DevLogin)
 	r.Post("/logout", authH.Logout)
 
-	r.Get("/private-check", requireAuth(func(w http.ResponseWriter, r *http.Request) {
-		u := middleware.SessionUser(r.Context())
-		w.Write([]byte("Вы вошли как " + u.FullName + " (" + string(u.Role) + ")"))
-	}))
+	r.Get("/", dormH.Home)
+	r.Get("/dormitories", dormH.List)
+	r.Get("/dormitories/request", requireAuth(dormH.ShowRequestForm))
+	r.Post("/dormitories/request", requireAuth(dormH.SubmitRequest))
+	r.Post("/dormitories/popup", requireAuth(dormH.AckPopup))
+	r.Get("/dormitories/options", requireAuth(dormH.Options))
+	r.Get("/dormitories/{id}", dormH.Feed)
+
+	r.Get("/listings/new", requireAuth(listingH.NewForm))
+	r.Post("/listings", requireAuth(listingH.Create))
+	r.Get("/listings/{id}", listingH.Show)
+	r.Get("/listings/{id}/edit", requireAuth(listingH.EditForm))
+	r.Post("/listings/{id}/update", requireAuth(listingH.Update))
+	r.Post("/listings/{id}/status", requireAuth(listingH.ChangeStatus))
+	r.Post("/listings/{id}/delete", requireAuth(listingH.Delete))
+	r.Post("/listings/{id}/photos/{photoID}/delete", requireAuth(listingH.DeletePhoto))
 
 	return r, nil
 }
@@ -151,5 +175,31 @@ func requireAuth(h http.HandlerFunc) http.HandlerFunc {
 	next := middleware.RequireAuth(h)
 	return func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r)
+	}
+}
+
+func serveUpload(uploadDir string) http.HandlerFunc {
+	root, err := filepath.Abs(uploadDir)
+	if err != nil {
+		root = uploadDir
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		rel := strings.TrimPrefix(r.URL.Path, "/uploads/")
+		cleaned := path.Clean("/" + rel)
+		if cleaned == "/" || strings.Contains(cleaned, "..") {
+			http.NotFound(w, r)
+			return
+		}
+		full := filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(cleaned, "/")))
+		if !strings.HasPrefix(full, root+string(filepath.Separator)) {
+			http.NotFound(w, r)
+			return
+		}
+		info, err := os.Stat(full)
+		if err != nil || info.IsDir() {
+			http.NotFound(w, r)
+			return
+		}
+		http.ServeFile(w, r, full)
 	}
 }

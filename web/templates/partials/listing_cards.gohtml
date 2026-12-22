@@ -1,0 +1,64 @@
+{{define "listing_card"}}
+<a href="/listings/{{.ID}}" class="block bg-white border border-slate-300 rounded overflow-hidden hover:shadow-md transition group">
+    <div class="relative aspect-[4/3] bg-slate-100 border-b border-slate-200 overflow-hidden flex items-center justify-center">
+        <span class="absolute inset-0 hidden items-center justify-center text-slate-400 text-sm" data-card-img-fallback>[ Фото ]</span>
+        {{if gt (len .Photos) 0}}
+            <img src="{{(index .Photos 0).FilePath}}" alt="{{.Title}}" loading="lazy" referrerpolicy="no-referrer"
+                 onerror="this.style.display='none'; this.previousElementSibling.style.display='flex';"
+                 class="relative w-full h-full object-cover group-hover:scale-[1.02] transition">
+        {{else}}
+            <span class="text-slate-400 text-sm">[ Фото ]</span>
+        {{end}}
+    </div>
+    <div class="p-3 space-y-2">
+        <div class="flex items-center gap-2">
+            <span class="inline-block text-xs font-medium px-2 py-0.5 rounded border {{dealBadge .DealType}}">{{.DealType.Label}}</span>
+            {{if ne .Status "active"}}
+                <span class="inline-block text-xs font-medium px-2 py-0.5 rounded border {{statusBadge .Status}}">{{.Status.Label}}</span>
+            {{end}}
+        </div>
+        <h3 class="font-semibold text-slate-900 leading-snug line-clamp-2 min-h-10">{{.Title}}</h3>
+        <p class="text-brand-600 font-bold text-lg">{{formatPrice .Price .DealType}}</p>
+        <p class="text-xs text-slate-500">{{.DormName}} · {{relativeDay .CreatedAt}}</p>
+    </div>
+</a>
+{{end}}
+
+{{define "feed_results"}}
+<div class="mb-4 flex items-center justify-between text-sm text-slate-600">
+    <span>Найдено объявлений: <strong>{{.Result.Total}}</strong></span>
+    {{if .Filter.Query}}<span>По запросу «{{.Filter.Query}}»</span>{{end}}
+</div>
+{{if eq (len .Result.Items) 0}}
+    {{$hasFilters := or .Filter.Query .Filter.CategoryID .Filter.DealType .Filter.MinPrice .Filter.MaxPrice (and .Filter.Sort (ne .Filter.Sort "newest"))}}
+    <div class="bg-white border border-dashed border-slate-400 rounded-lg p-12 text-center">
+        <p class="text-lg font-medium text-slate-700">Ничего не найдено</p>
+        {{if $hasFilters}}
+            <p class="text-sm text-slate-500 mt-1">Попробуйте изменить поисковый запрос или сбросить фильтры.</p>
+            <a href="{{if .CurrentDorm}}/dormitories/{{.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}" class="inline-block mt-4 text-brand-600 hover:underline text-sm">Сбросить все фильтры</a>
+        {{end}}
+    </div>
+{{else}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {{range .Result.Items}}
+            {{template "listing_card" .}}
+        {{end}}
+    </div>
+
+    {{if gt .Result.TotalPages 1}}
+    <nav class="mt-6 flex items-center justify-center gap-2" aria-label="Пагинация">
+        {{if gt .Result.Page 1}}
+            <button type="button" hx-get="{{if .CurrentDorm}}/dormitories/{{.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}?page={{sub .Result.Page 1}}&q={{.Filter.Query}}&category_id={{.Filter.CategoryID}}&deal_type={{.Filter.DealType}}&min_price={{.Filter.MinPrice}}&max_price={{.Filter.MaxPrice}}&sort={{.Filter.Sort}}"
+                    hx-target="#listing-results" hx-push-url="true"
+                    class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-sm">Назад</button>
+        {{end}}
+        <span class="px-3 py-1.5 text-sm text-slate-600">Страница {{.Result.Page}} из {{.Result.TotalPages}}</span>
+        {{if lt .Result.Page .Result.TotalPages}}
+            <button type="button" hx-get="{{if .CurrentDorm}}/dormitories/{{.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}?page={{add .Result.Page 1}}&q={{.Filter.Query}}&category_id={{.Filter.CategoryID}}&deal_type={{.Filter.DealType}}&min_price={{.Filter.MinPrice}}&max_price={{.Filter.MaxPrice}}&sort={{.Filter.Sort}}"
+                    hx-target="#listing-results" hx-push-url="true"
+                    class="px-3 py-1.5 rounded border border-slate-300 bg-white hover:bg-slate-50 text-sm">Вперёд</button>
+        {{end}}
+    </nav>
+    {{end}}
+{{end}}
+{{end}}

@@ -1,0 +1,79 @@
+{{define "content"}}
+<div class="mb-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+    <a href="/dormitories" class="text-brand-600 hover:underline">Все общежития</a>
+    <span>/</span>
+    <span class="font-medium text-slate-800">{{if .Data.CurrentDorm}}{{.Data.CurrentDorm.Name}} ({{.Data.CurrentDorm.University}}){{else}}Все корпуса{{end}}</span>
+    <a href="/dormitories" class="ml-2 text-brand-600 hover:underline text-xs border border-brand-200 bg-brand-50 px-2 py-1 rounded">[Сменить корпус]</a>
+</div>
+
+{{if .Data.ShowDormPopup}}
+    {{template "dorm_popup" .}}
+{{end}}
+
+{{$filtersActive := or .Data.Filter.Query .Data.Filter.CategoryID .Data.Filter.DealType .Data.Filter.MinPrice .Data.Filter.MaxPrice}}
+<button type="button" id="filters-toggle" aria-expanded="false" aria-controls="feed-filters-panel"
+        class="lg:hidden mb-4 w-full flex items-center justify-between bg-white border border-slate-300 rounded px-4 py-3 text-sm font-medium">
+    <span>Фильтры и сортировка{{if $filtersActive}} <span class="text-brand-600 font-semibold">· активны</span>{{end}}</span>
+    <span id="filters-chevron" class="transition-transform">▾</span>
+</button>
+
+<div class="grid grid-cols-1 lg:grid-cols-[250px_1fr] gap-4 lg:gap-6 items-start">
+    <aside id="feed-filters-panel" class="hidden lg:block bg-white border border-slate-300 rounded p-4">
+        <form method="get" action="{{if .Data.CurrentDorm}}/dormitories/{{.Data.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}"
+              hx-get="{{if .Data.CurrentDorm}}/dormitories/{{.Data.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}"
+              hx-target="#listing-results" hx-push-url="true" hx-trigger="submit, change"
+              class="space-y-5">
+            <input type="hidden" name="q" value="{{.Data.Filter.Query}}">
+            <h2 class="font-bold text-lg">Фильтры</h2>
+
+            <div>
+                <label for="category_id" class="block text-sm text-slate-600 mb-1">Категория:</label>
+                <select id="category_id" name="category_id" class="w-full rounded border border-slate-400 px-2 py-1.5 text-sm bg-white">
+                    <option value="">Все категории</option>
+                    {{range .Data.Categories}}
+                        <option value="{{.ID}}" {{if eq (printf "%d" .ID) $.Data.Filter.CategoryID}}selected{{end}}>{{.Name}}</option>
+                    {{end}}
+                </select>
+            </div>
+
+            <fieldset>
+                <legend class="text-sm text-slate-600 mb-1">Тип сделки:</legend>
+                <div class="space-y-1.5">
+                    <label class="flex items-center gap-2 text-sm"><input type="radio" name="deal_type" value="" {{if eq .Data.Filter.DealType ""}}checked{{end}}> Все типы</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="radio" name="deal_type" value="sale" {{if eq .Data.Filter.DealType "sale"}}checked{{end}}> Продажа</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="radio" name="deal_type" value="free" {{if eq .Data.Filter.DealType "free"}}checked{{end}}> Даром</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="radio" name="deal_type" value="barter" {{if eq .Data.Filter.DealType "barter"}}checked{{end}}> Бартер</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="radio" name="deal_type" value="rent" {{if eq .Data.Filter.DealType "rent"}}checked{{end}}> Аренда</label>
+                </div>
+            </fieldset>
+
+            <div>
+                <span class="block text-sm text-slate-600 mb-1">Цена (руб.):</span>
+                <div class="flex items-center gap-2">
+                    <input type="number" min="0" name="min_price" value="{{.Data.Filter.MinPrice}}" placeholder="От" class="w-1/2 rounded border border-slate-400 px-2 py-1.5 text-sm">
+                    <input type="number" min="0" name="max_price" value="{{.Data.Filter.MaxPrice}}" placeholder="До" class="w-1/2 rounded border border-slate-400 px-2 py-1.5 text-sm">
+                </div>
+            </div>
+
+            <div>
+                <label for="sort" class="block text-sm text-slate-600 mb-1">Сортировка:</label>
+                <select id="sort" name="sort" class="w-full rounded border border-slate-400 px-2 py-1.5 text-sm bg-white">
+                    <option value="newest" {{if eq .Data.Filter.Sort "newest"}}selected{{end}}>Сначала новые</option>
+                    <option value="oldest" {{if eq .Data.Filter.Sort "oldest"}}selected{{end}}>Сначала старые</option>
+                    <option value="price_asc" {{if eq .Data.Filter.Sort "price_asc"}}selected{{end}}>Цена: по возрастанию</option>
+                    <option value="price_desc" {{if eq .Data.Filter.Sort "price_desc"}}selected{{end}}>Цена: по убыванию</option>
+                </select>
+            </div>
+
+            <div class="space-y-2">
+                <button type="submit" class="w-full bg-brand-100 hover:bg-brand-200 border border-brand-500 text-brand-700 font-medium py-2 rounded transition text-sm">Применить</button>
+                <a href="{{if .Data.CurrentDorm}}/dormitories/{{.Data.CurrentDorm.ID}}{{else}}/dormitories/all{{end}}" class="block text-center text-xs text-slate-500 hover:underline">Сбросить фильтры</a>
+            </div>
+        </form>
+    </aside>
+
+    <section id="listing-results" aria-live="polite">
+        {{template "feed_results" .Data}}
+    </section>
+</div>
+{{end}}
