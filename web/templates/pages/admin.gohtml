@@ -1,0 +1,116 @@
+{{define "content"}}
+<h1 class="text-2xl font-bold mb-5">Панель администратора</h1>
+
+<nav class="flex flex-wrap gap-2 mb-6">
+    <a href="/admin?tab=requests" class="px-4 py-2 rounded border text-sm font-medium {{if eq .Data.Tab "requests"}}bg-brand-100 border-brand-500 text-brand-700{{else}}bg-white border-slate-300 hover:bg-slate-50{{end}}">
+        Заявки на общежития ({{.Data.PendingCount}})
+    </a>
+    <a href="/admin?tab=dormitories" class="px-4 py-2 rounded border text-sm font-medium {{if eq .Data.Tab "dormitories"}}bg-brand-100 border-brand-500 text-brand-700{{else}}bg-white border-slate-300 hover:bg-slate-50{{end}}">
+        Реестр общежитий
+    </a>
+    <a href="/admin?tab=moderators" class="px-4 py-2 rounded border text-sm font-medium {{if eq .Data.Tab "moderators"}}bg-brand-100 border-brand-500 text-brand-700{{else}}bg-white border-slate-300 hover:bg-slate-50{{end}}">
+        Модераторы
+    </a>
+</nav>
+
+{{if eq .Data.Tab "requests"}}
+    <div class="mb-4 flex gap-3 text-sm">
+        <a href="/admin?tab=requests&status=pending" class="{{if eq .Data.RequestFilter "pending"}}font-bold text-brand-700{{else}}text-slate-500{{end}}">Ожидают</a>
+        <a href="/admin?tab=requests&status=approved" class="{{if eq .Data.RequestFilter "approved"}}font-bold text-brand-700{{else}}text-slate-500{{end}}">Одобрены</a>
+        <a href="/admin?tab=requests&status=rejected" class="{{if eq .Data.RequestFilter "rejected"}}font-bold text-brand-700{{else}}text-slate-500{{end}}">Отклонены</a>
+    </div>
+    {{if eq (len .Data.Requests) 0}}
+        <p class="bg-white border border-dashed border-slate-300 rounded p-8 text-center text-slate-500">В этой категории заявок нет.</p>
+    {{end}}
+    <div class="space-y-4">
+        {{range .Data.Requests}}
+            <article class="bg-white border border-slate-300 rounded-lg p-5">
+                <div class="flex flex-wrap items-start gap-5">
+                    <div class="w-32 h-24 bg-slate-100 border border-slate-300 rounded flex items-center justify-center overflow-hidden shrink-0">
+                        {{if .PhotoURL}}<img src="{{.PhotoURL}}" class="w-full h-full object-cover" alt="Фото">{{else}}<span class="text-xs text-slate-400">[ Фото корпуса ]</span>{{end}}
+                    </div>
+                    <div class="flex-1 min-w-56">
+                        <div class="flex justify-between items-start gap-2">
+                            <h2 class="font-bold text-lg">{{.Name}}</h2>
+                            <span class="text-xs px-2.5 py-1 rounded border {{if eq .Status "pending"}}bg-amber-100 border-amber-300 text-amber-800{{else if eq .Status "approved"}}bg-emerald-100 border-emerald-300 text-emerald-800{{else}}bg-red-100 border-red-300 text-red-800{{end}}">{{.Status.Label}}</span>
+                        </div>
+                        <p class="text-sm mt-1">ВУЗ / Колледж: {{.University}}</p>
+                        <p class="text-sm">Адрес: {{.Address}}</p>
+                        <p class="text-xs text-slate-500 mt-2">Отправил: {{.AuthorName}} · {{formatDateTime .CreatedAt}}</p>
+                        {{if .AdminComment}}<p class="text-sm mt-2 text-slate-700 bg-slate-50 p-2 rounded">Комментарий: {{.AdminComment}}</p>{{end}}
+                    </div>
+                </div>
+                {{if eq .Status "pending"}}
+                    <form action="/admin/requests/{{.ID}}/approve" method="post" class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                        <input type="text" name="admin_comment" placeholder="Комментарий" class="flex-1 min-w-64 rounded border border-slate-400 px-3 py-2 text-sm">
+                        <button type="submit" class="bg-emerald-100 hover:bg-emerald-200 border border-emerald-500 text-emerald-800 font-medium px-5 py-2 rounded text-sm">Одобрить</button>
+                        <button type="submit" formaction="/admin/requests/{{.ID}}/reject" class="bg-red-100 hover:bg-red-200 border border-red-300 text-red-700 font-medium px-5 py-2 rounded text-sm">Отклонить</button>
+                    </form>
+                {{end}}
+            </article>
+        {{end}}
+    </div>
+
+{{else if eq .Data.Tab "dormitories"}}
+    <details class="mb-5 bg-white border border-slate-300 rounded-lg p-4">
+        <summary class="font-medium cursor-pointer">Добавить общежитие вручную</summary>
+        <form action="/admin/dormitories" method="post" enctype="multipart/form-data" class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <input name="name" required placeholder="Название *" class="rounded border border-slate-400 px-3 py-2 text-sm">
+            <input name="university" required placeholder="ВУЗ *" class="rounded border border-slate-400 px-3 py-2 text-sm">
+            <input name="address" required placeholder="Адрес *" class="rounded border border-slate-400 px-3 py-2 text-sm">
+            <label class="text-xs text-slate-600">Фото корпуса (JPEG/PNG до 10 МБ)
+                <input name="photo" type="file" accept="image/jpeg,image/png" class="mt-1 w-full text-sm">
+            </label>
+            <button type="submit" class="sm:col-span-2 bg-brand-600 hover:bg-brand-700 text-white text-sm py-2 rounded">Добавить в реестр</button>
+        </form>
+    </details>
+    <div class="space-y-4">
+        {{range .Data.Dormitories}}
+            <form action="/admin/dormitories/{{.ID}}/update" method="post" enctype="multipart/form-data" class="bg-white border border-slate-300 rounded-lg p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+                <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                <label class="text-xs text-slate-500">Название<input name="name" value="{{.Name}}" required class="mt-1 w-full rounded border border-slate-400 px-2 py-1.5 text-sm"></label>
+                <label class="text-xs text-slate-500">Адрес<input name="address" value="{{.Address}}" required class="mt-1 w-full rounded border border-slate-400 px-2 py-1.5 text-sm"></label>
+                <label class="text-xs text-slate-500">ВУЗ<input name="university" value="{{.University}}" required class="mt-1 w-full rounded border border-slate-400 px-2 py-1.5 text-sm"></label>
+                <label class="text-xs text-slate-500">Заменить фото (JPEG/PNG до 10 МБ)
+                    {{if .PhotoURL}}<span class="block text-emerald-700 truncate">Текущее: {{.PhotoURL}}</span>{{end}}
+                    <input name="photo" type="file" accept="image/jpeg,image/png" class="mt-1 w-full text-sm">
+                </label>
+                <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+                    <button type="submit" class="border border-slate-400 bg-slate-50 hover:bg-slate-100 text-sm px-4 py-1.5 rounded">Сохранить</button>
+                    <button type="submit" formaction="/admin/dormitories/{{.ID}}/delete" onclick="return confirm('Удалить общежитие и все его объявления?')" class="border border-red-300 bg-red-50 hover:bg-red-100 text-red-700 text-sm px-4 py-1.5 rounded">Удалить</button>
+                </div>
+            </form>
+        {{end}}
+    </div>
+
+{{else if eq .Data.Tab "moderators"}}
+    <form action="/admin" method="get" class="mb-4 flex gap-2">
+        <input type="hidden" name="tab" value="moderators">
+        <input type="search" name="q" value="{{.Data.UserQuery}}" placeholder="Поиск по имени пользователя..." class="rounded border border-slate-400 px-3 py-2 text-sm">
+        <button type="submit" class="bg-slate-100 border border-slate-300 px-4 py-2 rounded text-sm">Найти</button>
+    </form>
+    <div class="bg-white border border-slate-300 rounded-lg divide-y divide-slate-200">
+        {{range .Data.Users}}
+            <div class="p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <p class="font-medium">{{.FullName}} <span class="text-xs text-slate-400">#{{.ID}}</span></p>
+                    <p class="text-xs text-slate-500">VK ID: {{.VKID}} · Роль: <strong>{{.Role}}</strong></p>
+                </div>
+                {{if eq .Role "user"}}
+                    <form action="/admin/moderators/{{.ID}}" method="post">
+                        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                        <button name="action" value="promote" class="bg-brand-100 hover:bg-brand-200 border border-brand-500 text-brand-700 text-xs px-3 py-1.5 rounded">Назначить модератором</button>
+                    </form>
+                {{else if eq .Role "moderator"}}
+                    <form action="/admin/moderators/{{.ID}}" method="post">
+                        <input type="hidden" name="_csrf" value="{{$.CSRFToken}}">
+                        <button name="action" value="demote" class="bg-slate-100 hover:bg-slate-200 border border-slate-400 text-slate-700 text-xs px-3 py-1.5 rounded">Снять права модератора</button>
+                    </form>
+                {{end}}
+            </div>
+        {{end}}
+    </div>
+{{end}}
+{{end}}

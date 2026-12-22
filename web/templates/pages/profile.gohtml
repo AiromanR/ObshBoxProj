@@ -1,0 +1,55 @@
+{{define "content"}}
+<h1 class="text-2xl font-bold mb-6">Профиль</h1>
+{{if eq .Data.Notice "request_sent"}}
+    <div class="mb-4 rounded border border-emerald-300 bg-emerald-50 text-emerald-800 px-4 py-3 text-sm">Заявка отправлена администратору. О результате вы получите уведомление.</div>
+{{end}}
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start mb-8">
+    <section class="bg-white border border-slate-300 rounded-lg p-5">
+        <h2 class="font-semibold mb-3">Данные аккаунта</h2>
+        <form action="/profile/name" method="post" class="space-y-3">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            <label class="block text-sm text-slate-600">Отображаемое имя
+                <input name="full_name" value="{{.User.FullName}}" required minlength="2" maxlength="150" class="mt-1 w-full rounded border border-slate-400 px-3 py-2 text-sm">
+            </label>
+            <button type="submit" class="w-full bg-brand-100 hover:bg-brand-200 border border-brand-500 text-brand-700 text-sm font-medium py-2 rounded">Сохранить имя</button>
+        </form>
+        <p class="text-xs text-slate-400 mt-3">ID аккаунта VK: {{.User.VKID}}</p>
+        <a href="/dormitories/request" class="inline-block mt-3 text-sm text-brand-600 hover:underline">Подать заявку на новое общежитие</a>
+    </section>
+
+    <section class="bg-white border border-slate-300 rounded-lg p-5 lg:col-span-2">
+        <h2 class="font-semibold mb-2">Общежитие по умолчанию</h2>
+        <p class="text-xs text-slate-500 mb-3">Используется только для автоматического открытия ленты при входе и не ограничивает просмотр других корпусов.</p>
+        <form action="/profile/dormitory" method="post" class="space-y-3">
+            <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+            {{template "dorm_combobox" (dict
+                "FieldName" "dormitory_id"
+                "Label" "Найти и выбрать общежитие"
+                "Placeholder" "Введите название или адрес корпуса..."
+                "Hint" "Общежитие не закреплено — выберите из списка"
+                "SelectedID" .Data.SelectedDormID
+                "SelectedLabel" .Data.SelectedDormLabel
+                "InitialItems" .Data.Dormitories
+            )}}
+            <div class="flex flex-wrap gap-3">
+                <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded">Сохранить привязку</button>
+                <button type="submit" name="dormitory_id" value="" class="border border-slate-300 hover:bg-slate-50 text-sm px-4 py-2 rounded">Сбросить привязку</button>
+            </div>
+        </form>
+    </section>
+</div>
+
+<section>
+    <h2 class="text-xl font-bold mb-4">Мои объявления ({{.Data.MyListings.Total}})</h2>
+    {{if eq (len .Data.MyListings.Items) 0}}
+        <p class="text-sm text-slate-500 bg-white border border-dashed border-slate-300 rounded p-6 text-center">Вы ещё не публиковали объявлений. <a href="/listings/new" class="text-brand-600 hover:underline">Создать первое</a></p>
+    {{else}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {{range .Data.MyListings.Items}}
+                {{template "listing_card" .}}
+            {{end}}
+        </div>
+    {{end}}
+</section>
+{{end}}

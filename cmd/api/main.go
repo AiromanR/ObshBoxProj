@@ -127,14 +127,18 @@ func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
 	} else if !cfg.DevAuthEnabled {
 		log.Println("ВНИМАНИЕ: VK_CLIENT_ID не задан и DEV_AUTH_ENABLED=false — вход пользователей недоступен")
 	}
-	authSvc := service.NewAuthService(userRepo, vkClient, cfg.JWTSecret, cfg.SessionTTL, cfg.DevAuthEnabled)
+		authSvc := service.NewAuthService(userRepo, vkClient, cfg.JWTSecret, cfg.SessionTTL, cfg.DevAuthEnabled)
 	dormSvc := service.NewDormitoryService(db, dormRepo, userRepo, notifRepo, files)
 	listingSvc := service.NewListingService(db, listRepo, dormRepo, notifRepo, files, cfg.MaxPhotos)
+	profileSvc := service.NewProfileService(userRepo, listRepo)
 	notifSvc := service.NewNotificationService(notifRepo)
 
-	authH := handler.NewAuthHandler(cfg, authSvc, notifSvc, nil, renderer)
+	authH := handler.NewAuthHandler(cfg, authSvc, notifSvc, profileSvc, renderer)
 	dormH := handler.NewDormitoryHandler(cfg, dormSvc, listingSvc, notifSvc, renderer, cfg.MaxUploadBytes)
 	listingH := handler.NewListingHandler(cfg, listingSvc, dormSvc, notifSvc, renderer)
+	profileH := handler.NewProfileHandler(profileSvc, dormSvc, notifSvc, renderer)
+	notifH := handler.NewNotificationHandler(notifSvc, renderer)
+	adminH := handler.NewAdminHandler(dormSvc, profileSvc, notifSvc, renderer)
 
 	r := chi.NewRouter()
 	r.Use(chimw.RealIP)
@@ -167,6 +171,25 @@ func newRouter(db *repository.DB, cfg *config.Config) (http.Handler, error) {
 	r.Post("/listings/{id}/status", requireAuth(listingH.ChangeStatus))
 	r.Post("/listings/{id}/delete", requireAuth(listingH.Delete))
 	r.Post("/listings/{id}/photos/{photoID}/delete", requireAuth(listingH.DeletePhoto))
+
+	r.Get("/profile", requireAuth(profileH.Show))
+	r.Post("/profile/name", requireAuth(profileH.UpdateName))
+	r.Post("/profile/dormitory", requireAuth(profileH.SetDormitory))
+
+	r.Get("/notifications", requireAuth(notifH.Page))
+	r.Get("/notifications/dropdown", requireAuth(notifH.Dropdown))
+	r.Post("/notifications/read", requireAuth(notifH.MarkAllRead))
+
+	r.Route("/admin", func(admin chi.Router) {
+		admin.Use(middleware.RequireAdmin)
+		admin.Get("/", adminH.Panel)
+		admin.Post("/requests/{id}/approve", adminH.ApproveRequest)
+		admin.Post("/requests/{id}/reject", adminH.RejectRequest)
+		admin.Post("/dormitories", adminH.CreateDormitory)
+		admin.Post("/dormitories/{id}/update", adminH.UpdateDormitory)
+		admin.Post("/dormitories/{id}/delete", adminH.DeleteDormitory)
+		admin.Post("/moderators/{id}", adminH.SetModerator)
+	})
 
 	return r, nil
 }

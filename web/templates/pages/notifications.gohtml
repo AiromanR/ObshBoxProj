@@ -1,0 +1,25 @@
+{{define "content"}}
+<div class="max-w-3xl mx-auto">
+    <div class="flex items-center justify-between mb-5">
+        <h1 class="text-2xl font-bold">Уведомления</h1>
+        {{if gt .Data.UnreadCount 0}}
+            <form action="/notifications/read" method="post">
+                <input type="hidden" name="_csrf" value="{{.CSRFToken}}">
+                <button type="submit" class="text-sm bg-brand-100 hover:bg-brand-200 border border-brand-500 text-brand-700 px-4 py-2 rounded">Отметить все прочитанными ({{.Data.UnreadCount}})</button>
+            </form>
+        {{end}}
+    </div>
+    {{if eq (len .Data.Items) 0}}
+        <p class="bg-white border border-dashed border-slate-300 rounded-lg p-10 text-center text-slate-500">У вас пока нет уведомлений.</p>
+    {{else}}
+        <div class="bg-white border border-slate-300 rounded-lg divide-y divide-slate-200">
+            {{range .Data.Items}}
+                <article class="p-4 {{if not .IsRead}}bg-brand-50 border-l-4 border-brand-500{{end}}">
+                    <p class="text-slate-800">{{.Message}}</p>
+                    <time class="text-xs text-slate-400 mt-1 block">{{formatDateTime .CreatedAt}}</time>
+                </article>
+            {{end}}
+        </div>
+    {{end}}
+</div>
+{{end}}
